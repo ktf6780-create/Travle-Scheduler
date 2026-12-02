@@ -9,7 +9,7 @@ class ScheduleTab extends StatelessWidget {
   const ScheduleTab({super.key});
 
   Future<void> _openGoogleMaps(BuildContext context, String placeName) async {
-    final query = Uri.encodeComponent('$placeName Japan');
+    final query = Uri.encodeComponent(placeName);
     final uri = Uri.parse(
       'https://www.google.com/maps/search/?api=1&query=$query',
     );

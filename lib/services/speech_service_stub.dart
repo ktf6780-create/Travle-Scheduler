@@ -1,5 +1,5 @@
 class SpeechService {
-  static bool speakJapanese(String text) {
+  static bool speak(String text, {required String lang}) {
     return false;
   }
 

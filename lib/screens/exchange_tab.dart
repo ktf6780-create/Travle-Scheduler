@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../models/trip_models.dart';
 import '../providers/trip_provider.dart';
 
 class ExchangeTab extends StatefulWidget {
@@ -13,7 +14,8 @@ class ExchangeTab extends StatefulWidget {
 class _ExchangeTabState extends State<ExchangeTab> {
   final TextEditingController _inputController =
       TextEditingController(text: '1000');
-  bool _isJpyToKrw = true;
+  bool _isLocalToKrw = true;
+  String? _lastCountryCode;
 
   @override
   void dispose() {
@@ -47,10 +49,17 @@ class _ExchangeTabState extends State<ExchangeTab> {
     });
   }
 
-  void _showManualRateDialog(BuildContext context, TripProvider provider) {
+  void _showManualRateDialog(
+    BuildContext context,
+    TripProvider provider,
+    TravelCountry country,
+  ) {
+    final currentUnitKrw = provider.currentLocalToKrwRate * country.rateUnit;
     final rateController = TextEditingController(
-      text: (provider.jpyToKrwRate * 100).toStringAsFixed(1),
+      text: currentUnitKrw.toStringAsFixed(1),
     );
+    final unitStr = _formatNumber(country.rateUnit.toDouble());
+
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -59,9 +68,9 @@ class _ExchangeTabState extends State<ExchangeTab> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              '오프라인 상태이거나 원하는 기준 환율(100엔당 원화)을 직접 입력할 수 있습니다.',
-              style: TextStyle(fontSize: 13),
+            Text(
+              '오프라인 상태이거나 원하는 기준 환율($unitStr ${country.currencyCode}당 원화)을 직접 입력할 수 있습니다.',
+              style: const TextStyle(fontSize: 13),
             ),
             const SizedBox(height: 14),
             TextField(
@@ -69,9 +78,9 @@ class _ExchangeTabState extends State<ExchangeTab> {
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
               autofocus: true,
-              decoration: const InputDecoration(
-                labelText: '100 JPY 당 KRW (예: 920.5)',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: '$unitStr ${country.currencyCode} 당 KRW',
+                border: const OutlineInputBorder(),
                 suffixText: '원',
               ),
             ),
@@ -100,17 +109,34 @@ class _ExchangeTabState extends State<ExchangeTab> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<TripProvider>();
+    final country = provider.selectedCountry;
     final colorScheme = Theme.of(context).colorScheme;
+
+    // Update default input amount when user switches country
+    if (_lastCountryCode != country.code) {
+      _lastCountryCode = country.code;
+      if (_isLocalToKrw) {
+        _inputController.text = country.defaultInputAmount;
+      }
+    }
 
     final rawText = _inputController.text.replaceAll(',', '').trim();
     final inputAmount = double.tryParse(rawText) ?? 0.0;
-    final rate = provider.jpyToKrwRate;
-    final converted =
-        _isJpyToKrw ? inputAmount * rate : (rate > 0 ? inputAmount / rate : 0.0);
+    final rate = provider.currentLocalToKrwRate;
+    final converted = _isLocalToKrw
+        ? inputAmount * rate
+        : (rate > 0 ? inputAmount / rate : 0.0);
 
-    final quickAmounts = _isJpyToKrw
-        ? const [500, 1000, 3000, 5000, 10000]
+    final quickAmounts = _isLocalToKrw
+        ? country.quickAmounts
         : const [10000, 30000, 50000, 100000];
+
+    final unitLabel = _formatNumber(country.rateUnit.toDouble());
+    final unitKrw = rate * country.rateUnit;
+    final resultDecimals =
+        (!_isLocalToKrw && country.rateUnit == 1 && country.defaultKrwPer1Unit > 500)
+            ? 2
+            : 0;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
@@ -136,17 +162,17 @@ class _ExchangeTabState extends State<ExchangeTab> {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: provider.isManualRate
+                      color: provider.isCurrentRateManual
                           ? Colors.orange.withValues(alpha: 0.14)
                           : colorScheme.primaryContainer,
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
-                      provider.isManualRate ? '수동 환율' : '실시간 환율',
+                      provider.isCurrentRateManual ? '수동 환율' : '실시간 환율',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: provider.isManualRate
+                        color: provider.isCurrentRateManual
                             ? Colors.orange.shade800
                             : colorScheme.primary,
                       ),
@@ -155,7 +181,7 @@ class _ExchangeTabState extends State<ExchangeTab> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      provider.rateUpdatedAt,
+                      provider.currentRateUpdatedAt,
                       style: TextStyle(
                         fontSize: 12,
                         color: colorScheme.onSurfaceVariant,
@@ -183,24 +209,25 @@ class _ExchangeTabState extends State<ExchangeTab> {
                 crossAxisAlignment: CrossAxisAlignment.baseline,
                 textBaseline: TextBaseline.alphabetic,
                 children: [
-                  const Text(
-                    '100 JPY = ',
-                    style: TextStyle(
+                  Text(
+                    '$unitLabel ${country.currencyCode} = ',
+                    style: const TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                   Text(
-                    '${(rate * 100).toStringAsFixed(1)} KRW',
+                    '${_formatNumber(unitKrw, decimals: 1)} KRW',
                     style: TextStyle(
-                      fontSize: 22,
+                      fontSize: 21,
                       fontWeight: FontWeight.w800,
                       color: colorScheme.primary,
                     ),
                   ),
                   const Spacer(),
                   TextButton.icon(
-                    onPressed: () => _showManualRateDialog(context, provider),
+                    onPressed: () =>
+                        _showManualRateDialog(context, provider, country),
                     icon: const Icon(Icons.edit_outlined, size: 16),
                     label: const Text('수동 입력'),
                   ),
@@ -245,16 +272,16 @@ class _ExchangeTabState extends State<ExchangeTab> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    _isJpyToKrw ? '🇯🇵 일본 엔화 (JPY)' : '🇰🇷 대한민국 원화 (KRW)',
+                    _isLocalToKrw
+                        ? '${country.flag} ${country.name} ${country.currencyName} (${country.currencyCode})'
+                        : '🇰🇷 대한민국 원화 (KRW)',
                     style: const TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   TextButton(
-                    onPressed: () {
-                      setState(() => _inputController.clear());
-                    },
+                    onPressed: () => setState(() => _inputController.clear()),
                     child: const Text('초기화'),
                   ),
                 ],
@@ -269,9 +296,10 @@ class _ExchangeTabState extends State<ExchangeTab> {
                   fontWeight: FontWeight.w800,
                 ),
                 decoration: InputDecoration(
-                  prefixText: _isJpyToKrw ? '¥ ' : '₩ ',
+                  prefixText:
+                      _isLocalToKrw ? '${country.currencySymbol} ' : '₩ ',
                   prefixStyle: TextStyle(
-                    fontSize: 26,
+                    fontSize: 24,
                     fontWeight: FontWeight.w700,
                     color: colorScheme.primary,
                   ),
@@ -291,12 +319,16 @@ class _ExchangeTabState extends State<ExchangeTab> {
                 child: FilledButton.tonalIcon(
                   onPressed: () {
                     setState(() {
-                      _isJpyToKrw = !_isJpyToKrw;
+                      _isLocalToKrw = !_isLocalToKrw;
+                      _inputController.text =
+                          _isLocalToKrw ? country.defaultInputAmount : '50000';
                     });
                   },
                   icon: const Icon(Icons.swap_vert),
                   label: Text(
-                    _isJpyToKrw ? 'JPY → KRW (방향 바꾸기)' : 'KRW → JPY (방향 바꾸기)',
+                    _isLocalToKrw
+                        ? '${country.currencyCode} → KRW (방향 바꾸기)'
+                        : 'KRW → ${country.currencyCode} (방향 바꾸기)',
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ),
@@ -319,7 +351,9 @@ class _ExchangeTabState extends State<ExchangeTab> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      _isJpyToKrw ? '🇰🇷 원화 환산 금액 (KRW)' : '🇯🇵 엔화 환산 금액 (JPY)',
+                      _isLocalToKrw
+                          ? '🇰🇷 원화 환산 금액 (KRW)'
+                          : '${country.flag} ${country.currencyName} 환산 금액 (${country.currencyCode})',
                       style: const TextStyle(
                         color: Colors.white70,
                         fontSize: 13,
@@ -328,9 +362,9 @@ class _ExchangeTabState extends State<ExchangeTab> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      _isJpyToKrw
+                      _isLocalToKrw
                           ? '₩ ${_formatNumber(converted)}'
-                          : '¥ ${_formatNumber(converted)}',
+                          : '${country.currencySymbol} ${_formatNumber(converted, decimals: resultDecimals)}',
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 32,
@@ -346,9 +380,9 @@ class _ExchangeTabState extends State<ExchangeTab> {
         ),
         const SizedBox(height: 18),
 
-        // 3. Quick Amount Buttons
+        // 3. Dynamic Quick Amount Buttons
         Text(
-          '자주 쓰는 금액 빠른 입력',
+          '자주 쓰는 금액 빠른 입력 (${_isLocalToKrw ? country.currencyCode : 'KRW'})',
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w700,
@@ -360,8 +394,8 @@ class _ExchangeTabState extends State<ExchangeTab> {
           spacing: 8,
           runSpacing: 8,
           children: quickAmounts.map((amount) {
-            final label = _isJpyToKrw
-                ? '¥${_formatNumber(amount.toDouble())}'
+            final label = _isLocalToKrw
+                ? '${country.currencySymbol}${_formatNumber(amount.toDouble())}'
                 : '₩${_formatNumber(amount.toDouble())}';
             return ActionChip(
               label: Text(

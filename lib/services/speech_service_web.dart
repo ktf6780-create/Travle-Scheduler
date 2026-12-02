@@ -17,14 +17,14 @@ extension type _SpeechSynthesis(JSObject _) implements JSObject {
 }
 
 class SpeechService {
-  static bool speakJapanese(String text) {
+  static bool speak(String text, {required String lang}) {
     try {
       final synthObj = _speechSynthesis;
       if (synthObj == null) return false;
       final synth = _SpeechSynthesis(synthObj);
       synth.cancel();
       final utterance = _SpeechSynthesisUtterance(text);
-      utterance.lang = 'ja-JP';
+      utterance.lang = lang;
       utterance.rate = 0.92;
       utterance.pitch = 1.0;
       synth.speak(utterance);

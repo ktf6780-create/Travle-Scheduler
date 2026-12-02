@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../data/default_trip_data.dart';
 import '../providers/trip_provider.dart';
 import 'exchange_tab.dart';
 import 'packing_tab.dart';
@@ -25,16 +26,16 @@ class _HomeScreenState extends State<HomeScreen> {
   ];
 
   static const List<String> _titles = [
-    '일본 여행 일정',
+    '여행 일정',
     '여행 준비물',
-    '실시간 환율 계산기',
-    '일본어 필수 회화',
+    '실시간 환율',
+    '현지 회화',
   ];
 
   @override
   Widget build(BuildContext context) {
-    final isInitialized =
-        context.select<TripProvider, bool>((p) => p.isInitialized);
+    final provider = context.watch<TripProvider>();
+    final country = provider.selectedCountry;
     final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
@@ -46,27 +47,59 @@ class _HomeScreenState extends State<HomeScreen> {
         titleSpacing: 16,
         title: Row(
           children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: colorScheme.primaryContainer,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text(
-                '🇯🇵 JPY',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                  color: colorScheme.primary,
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
             Text(
               _titles[_currentIndex],
               style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w800,
+              ),
+            ),
+            const Spacer(),
+            // Universal Travel Country Selector Dropdown
+            Container(
+              height: 38,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              decoration: BoxDecoration(
+                color: colorScheme.primaryContainer.withValues(alpha: 0.7),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: colorScheme.primary.withValues(alpha: 0.2),
+                ),
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  value: country.code,
+                  isDense: true,
+                  icon: Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    color: colorScheme.primary,
+                    size: 20,
+                  ),
+                  borderRadius: BorderRadius.circular(14),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: colorScheme.primary,
+                  ),
+                  items: DefaultTripData.countries.map((c) {
+                    return DropdownMenuItem<String>(
+                      value: c.code,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(c.flag, style: const TextStyle(fontSize: 16)),
+                          const SizedBox(width: 6),
+                          Text('${c.name} · ${c.currencyCode}'),
+                        ],
+                      ),
+                    );
+                  }).toList(),
+                  onChanged: (code) {
+                    if (code != null) {
+                      provider.selectCountry(code);
+                    }
+                  },
+                ),
               ),
             ),
           ],
@@ -80,7 +113,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
       body: SafeArea(
-        child: isInitialized
+        child: provider.isInitialized
             ? IndexedStack(
                 index: _currentIndex,
                 children: _tabs,
@@ -107,8 +140,8 @@ class _HomeScreenState extends State<HomeScreen> {
             label: '준비물',
           ),
           NavigationDestination(
-            icon: Icon(Icons.currency_yen_outlined),
-            selectedIcon: Icon(Icons.currency_yen),
+            icon: Icon(Icons.currency_exchange_outlined),
+            selectedIcon: Icon(Icons.currency_exchange),
             label: '환율',
           ),
           NavigationDestination(

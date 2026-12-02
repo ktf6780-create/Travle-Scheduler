@@ -111,6 +111,34 @@ class PackingTab extends StatelessWidget {
     );
   }
 
+  void _confirmResetAll(BuildContext context, TripProvider provider) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('체크리스트 전체 초기화'),
+        content: const Text(
+          '다음 여행을 위해 모든 준비물의 체크 표시를 한 번에 해제할까요?\n(등록된 항목 자체는 삭제되지 않습니다.)',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('취소'),
+          ),
+          FilledButton(
+            onPressed: () {
+              provider.resetAllPackingChecks();
+              Navigator.pop(ctx);
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('모든 체크가 초기화되었습니다.')),
+              );
+            },
+            child: const Text('전체 초기화'),
+          ),
+        ],
+      ),
+    );
+  }
+
   IconData _categoryIcon(String category) {
     switch (category) {
       case '필수품':
@@ -119,7 +147,7 @@ class PackingTab extends StatelessWidget {
         return Icons.devices_outlined;
       case '의류':
         return Icons.checkroom_outlined;
-      case '세면/상비약':
+      case '상비약':
         return Icons.medical_services_outlined;
       default:
         return Icons.inventory_2_outlined;
@@ -216,6 +244,20 @@ class PackingTab extends StatelessWidget {
                     value: progress,
                     minHeight: 10,
                     backgroundColor: colorScheme.primary.withValues(alpha: 0.12),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: checked == 0
+                        ? null
+                        : () => _confirmResetAll(context, provider),
+                    icon: const Icon(Icons.restart_alt, size: 18),
+                    label: const Text(
+                      '전체 초기화',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
                   ),
                 ),
               ],

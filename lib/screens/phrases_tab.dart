@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../data/default_trip_data.dart';
 import '../models/trip_models.dart';
+import '../providers/trip_provider.dart';
 import '../services/speech_service.dart';
 
 class PhrasesTab extends StatefulWidget {
@@ -15,8 +17,9 @@ class _PhrasesTabState extends State<PhrasesTab> {
   String _selectedCategory = '전체';
   String? _speakingId;
 
-  void _speak(PhraseItem item) {
-    final ok = SpeechService.speakJapanese(item.japanese);
+  void _speak(PhraseItem item, String defaultLang) {
+    final lang = item.speechLangOverride ?? defaultLang;
+    final ok = SpeechService.speak(item.localText, lang: lang);
     setState(() => _speakingId = item.id);
 
     Future.delayed(const Duration(seconds: 2), () {
@@ -36,18 +39,50 @@ class _PhrasesTabState extends State<PhrasesTab> {
 
   @override
   Widget build(BuildContext context) {
+    final country = context.watch<TripProvider>().selectedCountry;
     final colorScheme = Theme.of(context).colorScheme;
+    final allPhrases = DefaultTripData.phrasesForCountry(country.code);
     final filtered = _selectedCategory == '전체'
-        ? DefaultTripData.phrases
-        : DefaultTripData.phrases
-            .where((p) => p.category == _selectedCategory)
-            .toList();
+        ? allPhrases
+        : allPhrases.where((p) => p.category == _selectedCategory).toList();
 
     return Column(
       children: [
+        // Language Banner
+        Container(
+          width: double.infinity,
+          margin: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: colorScheme.primaryContainer.withValues(alpha: 0.55),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Row(
+            children: [
+              Text(country.flag, style: const TextStyle(fontSize: 18)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '${country.name} 필수 회화 (${country.languageLabel} · ${allPhrases.length}문장)',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: colorScheme.primary,
+                  ),
+                ),
+              ),
+              Icon(
+                Icons.record_voice_over_outlined,
+                size: 18,
+                color: colorScheme.primary,
+              ),
+            ],
+          ),
+        ),
+
         // Category Filter Chips
         SizedBox(
-          height: 54,
+          height: 52,
           child: ListView.separated(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             scrollDirection: Axis.horizontal,
@@ -139,7 +174,7 @@ class _PhrasesTabState extends State<PhrasesTab> {
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      item.japanese,
+                      item.localText,
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w800,
@@ -161,7 +196,7 @@ class _PhrasesTabState extends State<PhrasesTab> {
                           ),
                         ),
                         FilledButton.tonalIcon(
-                          onPressed: () => _speak(item),
+                          onPressed: () => _speak(item, country.speechLang),
                           style: FilledButton.styleFrom(
                             visualDensity: VisualDensity.compact,
                             padding: const EdgeInsets.symmetric(

@@ -1,6 +1,36 @@
+class TravelCountry {
+  final String code; // JP, TH, VN, EU, US, TW
+  final String name; // 일본, 태국, ...
+  final String flag; // 🇯🇵
+  final String currencyCode; // JPY, THB, VND, EUR, USD, TWD
+  final String currencySymbol; // ¥, ฿, ₫, €, $, NT$
+  final String currencyName; // 엔, 바트, 동, 유로, 달러, 대만달러
+  final int rateUnit; // 100 for JPY, 10000 for VND, 1 for USD/EUR/THB/TWD
+  final double defaultKrwPer1Unit; // fallback 1 local unit -> KRW
+  final String languageLabel; // 일본어, 태국어, ...
+  final String speechLang; // ja-JP, th-TH, vi-VN, fr-FR, en-US, zh-TW
+  final List<int> quickAmounts;
+  final String defaultInputAmount;
+
+  const TravelCountry({
+    required this.code,
+    required this.name,
+    required this.flag,
+    required this.currencyCode,
+    required this.currencySymbol,
+    required this.currencyName,
+    required this.rateUnit,
+    required this.defaultKrwPer1Unit,
+    required this.languageLabel,
+    required this.speechLang,
+    required this.quickAmounts,
+    required this.defaultInputAmount,
+  });
+}
+
 class ScheduleItem {
   final String id;
-  final int day; // 1 = Day 1, 2 = Day 2, ...
+  final int day;
   final int hour;
   final int minute;
   final String placeName;
@@ -107,14 +137,16 @@ class PhraseItem {
   final String id;
   final String category;
   final String korean;
-  final String japanese;
+  final String localText;
   final String pronunciation;
+  final String? speechLangOverride;
 
   const PhraseItem({
     required this.id,
     required this.category,
     required this.korean,
-    required this.japanese,
+    required this.localText,
     required this.pronunciation,
+    this.speechLangOverride,
   });
 }

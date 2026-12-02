@@ -7,40 +7,54 @@ import '../data/default_trip_data.dart';
 import '../models/trip_models.dart';
 
 class TripProvider extends ChangeNotifier {
-  static const String _keySchedules = 'jtm_schedules_v1';
-  static const String _keyPacking = 'jtm_packing_v1';
-  static const String _keyExchangeRate = 'jtm_exchange_rate_v1';
-  static const String _keyRateUpdatedAt = 'jtm_rate_updated_at_v1';
-  static const String _keyIsManualRate = 'jtm_is_manual_rate_v1';
-  static const String _keyTotalDays = 'jtm_total_days_v1';
+  static const String _keyCountryCode = 'utm_country_code_v2';
+  static const String _keySchedules = 'utm_schedules_v2';
+  static const String _keyPacking = 'utm_packing_v2';
+  static const String _keyRatesMap = 'utm_rates_map_v2';
+  static const String _keyRateUpdatedMap = 'utm_rate_updated_map_v2';
+  static const String _keyManualMap = 'utm_manual_map_v2';
+  static const String _keyTotalDays = 'utm_total_days_v2';
 
+  TravelCountry _selectedCountry = DefaultTripData.countries.first;
   List<ScheduleItem> _schedules = [];
   List<PackingItem> _packingItems = [];
   int _totalDays = 3;
   int _selectedDay = 1;
 
-  // 1 JPY -> KRW rate (default fallback: ~9.2 KRW per 1 JPY)
-  double _jpyToKrwRate = 9.20;
-  String _rateUpdatedAt = '기본 환율';
-  bool _isManualRate = false;
+  // Per-currency rate storage (currencyCode -> KRW per 1 local unit)
+  final Map<String, double> _ratesByCurrency = {};
+  final Map<String, String> _rateUpdatedByCurrency = {};
+  final Map<String, bool> _isManualByCurrency = {};
+
   bool _isLoadingRate = false;
   String? _rateError;
-
   bool _isInitialized = false;
 
+  TravelCountry get selectedCountry => _selectedCountry;
   List<ScheduleItem> get schedules => _schedules;
   List<PackingItem> get packingItems => _packingItems;
   int get totalDays => _totalDays;
   int get selectedDay => _selectedDay;
-  double get jpyToKrwRate => _jpyToKrwRate;
-  String get rateUpdatedAt => _rateUpdatedAt;
-  bool get isManualRate => _isManualRate;
   bool get isLoadingRate => _isLoadingRate;
   String? get rateError => _rateError;
   bool get isInitialized => _isInitialized;
 
+  double get currentLocalToKrwRate =>
+      _ratesByCurrency[_selectedCountry.currencyCode] ??
+      _selectedCountry.defaultKrwPer1Unit;
+
+  String get currentRateUpdatedAt =>
+      _rateUpdatedByCurrency[_selectedCountry.currencyCode] ?? '기본 환율';
+
+  bool get isCurrentRateManual =>
+      _isManualByCurrency[_selectedCountry.currencyCode] ?? false;
+
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
+
+    // Load selected country
+    final savedCode = prefs.getString(_keyCountryCode) ?? 'JP';
+    _selectedCountry = DefaultTripData.countryByCode(savedCode);
 
     // Load schedules
     final schedulesStr = prefs.getString(_keySchedules);
@@ -57,7 +71,6 @@ class TripProvider extends ChangeNotifier {
       _schedules = List.from(DefaultTripData.initialSchedules);
     }
 
-    // Load total days
     _totalDays = prefs.getInt(_keyTotalDays) ?? 3;
     if (_totalDays < 1) _totalDays = 3;
 
@@ -76,17 +89,62 @@ class TripProvider extends ChangeNotifier {
       _packingItems = List.from(DefaultTripData.initialPackingItems);
     }
 
-    // Load exchange rate
-    _jpyToKrwRate = prefs.getDouble(_keyExchangeRate) ?? 9.20;
-    _rateUpdatedAt = prefs.getString(_keyRateUpdatedAt) ?? '기본 환율';
-    _isManualRate = prefs.getBool(_keyIsManualRate) ?? false;
+    // Load saved exchange rates map
+    final ratesStr = prefs.getString(_keyRatesMap);
+    if (ratesStr != null) {
+      try {
+        final Map<String, dynamic> decoded =
+            jsonDecode(ratesStr) as Map<String, dynamic>;
+        decoded.forEach((k, v) {
+          if (v is num) _ratesByCurrency[k] = v.toDouble();
+        });
+      } catch (_) {}
+    }
+
+    final updatedStr = prefs.getString(_keyRateUpdatedMap);
+    if (updatedStr != null) {
+      try {
+        final Map<String, dynamic> decoded =
+            jsonDecode(updatedStr) as Map<String, dynamic>;
+        decoded.forEach((k, v) {
+          if (v is String) _rateUpdatedByCurrency[k] = v;
+        });
+      } catch (_) {}
+    }
+
+    final manualStr = prefs.getString(_keyManualMap);
+    if (manualStr != null) {
+      try {
+        final Map<String, dynamic> decoded =
+            jsonDecode(manualStr) as Map<String, dynamic>;
+        decoded.forEach((k, v) {
+          if (v is bool) _isManualByCurrency[k] = v;
+        });
+      } catch (_) {}
+    }
 
     _isInitialized = true;
     notifyListeners();
 
-    // Auto-fetch live exchange rate if not manual
-    if (!_isManualRate) {
+    if (!isCurrentRateManual) {
       fetchLiveExchangeRate();
+    }
+  }
+
+  // ==================== Country Selection ====================
+
+  Future<void> selectCountry(String countryCode) async {
+    final next = DefaultTripData.countryByCode(countryCode);
+    if (next.code == _selectedCountry.code) return;
+    _selectedCountry = next;
+    _rateError = null;
+    notifyListeners();
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyCountryCode, _selectedCountry.code);
+
+    if (!isCurrentRateManual) {
+      await fetchLiveExchangeRate();
     }
   }
 
@@ -111,8 +169,6 @@ class TripProvider extends ChangeNotifier {
     return items;
   }
 
-  /// Returns the immediate next scheduled item based on current local time.
-  /// Checks the selected day first; if none remain today, checks the earliest upcoming item.
   ScheduleItem? get nextUpcomingSchedule {
     final now = DateTime.now();
     final nowMinutes = now.hour * 60 + now.minute;
@@ -124,7 +180,6 @@ class TripProvider extends ChangeNotifier {
       }
     }
 
-    // If all items on selectedDay have passed, return first item of next day (or first item of selectedDay)
     for (int d = _selectedDay + 1; d <= _totalDays; d++) {
       final nextDayItems = schedulesForDay(d);
       if (nextDayItems.isNotEmpty) {
@@ -202,6 +257,14 @@ class TripProvider extends ChangeNotifier {
     await _savePacking();
   }
 
+  Future<void> resetAllPackingChecks() async {
+    _packingItems = _packingItems
+        .map((item) => item.copyWith(isChecked: false))
+        .toList();
+    notifyListeners();
+    await _savePacking();
+  }
+
   Future<void> _savePacking() async {
     final prefs = await SharedPreferences.getInstance();
     final encoded = jsonEncode(_packingItems.map((e) => e.toJson()).toList());
@@ -211,13 +274,13 @@ class TripProvider extends ChangeNotifier {
   // ==================== Exchange Rate Logic ====================
 
   Future<void> fetchLiveExchangeRate() async {
+    final currency = _selectedCountry.currencyCode;
     _isLoadingRate = true;
     _rateError = null;
     notifyListeners();
 
     try {
-      // Free public exchange rate API (no API key required, CORS enabled)
-      final uri = Uri.parse('https://open.er-api.com/v6/latest/JPY');
+      final uri = Uri.parse('https://open.er-api.com/v6/latest/$currency');
       final response = await http.get(uri).timeout(const Duration(seconds: 8));
 
       if (response.statusCode == 200) {
@@ -225,12 +288,12 @@ class TripProvider extends ChangeNotifier {
         final rates = data['rates'] as Map<String, dynamic>?;
         final krwRate = rates?['KRW'];
         if (krwRate != null) {
-          _jpyToKrwRate = (krwRate as num).toDouble();
-          _isManualRate = false;
+          _ratesByCurrency[currency] = (krwRate as num).toDouble();
+          _isManualByCurrency[currency] = false;
           final now = DateTime.now();
-          _rateUpdatedAt =
+          _rateUpdatedByCurrency[currency] =
               '${now.month}/${now.day} ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')} 실시간';
-          await _saveExchangeRate();
+          await _saveExchangeRates();
         } else {
           _rateError = '환율 데이터를 파싱하지 못했습니다.';
         }
@@ -245,22 +308,23 @@ class TripProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> setManualExchangeRate(double krwPer100Jpy) async {
-    if (krwPer100Jpy <= 0) return;
-    _jpyToKrwRate = krwPer100Jpy / 100.0;
-    _isManualRate = true;
+  Future<void> setManualExchangeRate(double krwPerRateUnit) async {
+    if (krwPerRateUnit <= 0) return;
+    final currency = _selectedCountry.currencyCode;
+    _ratesByCurrency[currency] = krwPerRateUnit / _selectedCountry.rateUnit;
+    _isManualByCurrency[currency] = true;
     _rateError = null;
     final now = DateTime.now();
-    _rateUpdatedAt =
+    _rateUpdatedByCurrency[currency] =
         '${now.month}/${now.day} ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')} 수동 설정';
     notifyListeners();
-    await _saveExchangeRate();
+    await _saveExchangeRates();
   }
 
-  Future<void> _saveExchangeRate() async {
+  Future<void> _saveExchangeRates() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setDouble(_keyExchangeRate, _jpyToKrwRate);
-    await prefs.setString(_keyRateUpdatedAt, _rateUpdatedAt);
-    await prefs.setBool(_keyIsManualRate, _isManualRate);
+    await prefs.setString(_keyRatesMap, jsonEncode(_ratesByCurrency));
+    await prefs.setString(_keyRateUpdatedMap, jsonEncode(_rateUpdatedByCurrency));
+    await prefs.setString(_keyManualMap, jsonEncode(_isManualByCurrency));
   }
 }
