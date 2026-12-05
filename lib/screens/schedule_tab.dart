@@ -8,19 +8,30 @@ import '../providers/trip_provider.dart';
 class ScheduleTab extends StatelessWidget {
   const ScheduleTab({super.key});
 
-  Future<void> _openGoogleMaps(BuildContext context, String placeName) async {
-    final trimmed = placeName.trim();
-    if (trimmed.isEmpty) return;
-    final lower = trimmed.toLowerCase();
-    final hasTaiwan = trimmed.contains('대만') ||
-        trimmed.contains('타이베이') ||
-        trimmed.contains('타이페이') ||
-        lower.contains('taiwan') ||
-        lower.contains('taipei');
-    final searchQuery = hasTaiwan ? trimmed : '$trimmed Taiwan';
-    final uri = Uri.parse(
-      'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(searchQuery)}',
-    );
+  Future<void> _openGoogleMaps(BuildContext context, ScheduleItem item) async {
+    final customUrl = item.mapUrl.trim();
+    Uri? uri;
+
+    if (customUrl.isNotEmpty &&
+        (customUrl.startsWith('http://') || customUrl.startsWith('https://'))) {
+      uri = Uri.tryParse(customUrl);
+    }
+
+    if (uri == null) {
+      final trimmed = item.placeName.trim();
+      if (trimmed.isEmpty) return;
+      final lower = trimmed.toLowerCase();
+      final hasTaiwan = trimmed.contains('대만') ||
+          trimmed.contains('타이베이') ||
+          trimmed.contains('타이페이') ||
+          lower.contains('taiwan') ||
+          lower.contains('taipei');
+      final searchQuery = hasTaiwan ? trimmed : '$trimmed Taiwan';
+      uri = Uri.parse(
+        'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(searchQuery)}',
+      );
+    }
+
     final launched = await launchUrl(
       uri,
       mode: LaunchMode.externalApplication,
@@ -40,6 +51,8 @@ class ScheduleTab extends StatelessWidget {
     final provider = context.read<TripProvider>();
     final placeController =
         TextEditingController(text: existing?.placeName ?? '');
+    final mapUrlController =
+        TextEditingController(text: existing?.mapUrl ?? '');
     final memoController = TextEditingController(text: existing?.memo ?? '');
     TimeOfDay selectedTime = existing != null
         ? TimeOfDay(hour: existing.hour, minute: existing.minute)
@@ -143,13 +156,25 @@ class ScheduleTab extends StatelessWidget {
                     TextField(
                       controller: placeController,
                       decoration: const InputDecoration(
-                        labelText: '장소명 또는 호텔명 (예: 타이베이 101, 시먼딩 호텔)',
+                        labelText: '장소명 또는 호텔명 (예: 타오위안 공항, 시먼딩 호텔)',
                         border: OutlineInputBorder(),
                         prefixIcon: Icon(Icons.place_outlined),
                       ),
                       textInputAction: TextInputAction.next,
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: mapUrlController,
+                      keyboardType: TextInputType.url,
+                      decoration: const InputDecoration(
+                        labelText: '구글 지도 공유 링크 (선택 · 정확한 위치 바로 연동)',
+                        hintText: 'https://maps.app.goo.gl/...',
+                        border: OutlineInputBorder(),
+                        prefixIcon: Icon(Icons.link),
+                      ),
+                      textInputAction: TextInputAction.next,
+                    ),
+                    const SizedBox(height: 14),
                     TextField(
                       controller: memoController,
                       decoration: const InputDecoration(
@@ -181,6 +206,7 @@ class ScheduleTab extends StatelessWidget {
                                 minute: selectedTime.minute,
                                 placeName: place,
                                 memo: memoController.text.trim(),
+                                mapUrl: mapUrlController.text.trim(),
                               ),
                             );
                           } else {
@@ -191,6 +217,7 @@ class ScheduleTab extends StatelessWidget {
                                 minute: selectedTime.minute,
                                 placeName: place,
                                 memo: memoController.text.trim(),
+                                mapUrl: mapUrlController.text.trim(),
                               ),
                             );
                           }
@@ -231,7 +258,7 @@ class ScheduleTab extends StatelessWidget {
           _NextScheduleHeroCard(
             item: nextSchedule,
             onOpenMaps: nextSchedule != null
-                ? () => _openGoogleMaps(context, nextSchedule.placeName)
+                ? () => _openGoogleMaps(context, nextSchedule)
                 : null,
           ),
           const SizedBox(height: 20),
@@ -313,7 +340,7 @@ class ScheduleTab extends StatelessWidget {
               return _TimelineScheduleCard(
                 item: item,
                 isLast: isLast,
-                onOpenMaps: () => _openGoogleMaps(context, item.placeName),
+                onOpenMaps: () => _openGoogleMaps(context, item),
                 onEdit: () => _showScheduleEditor(context, existing: item),
                 onDelete: () => provider.deleteSchedule(item.id),
               );

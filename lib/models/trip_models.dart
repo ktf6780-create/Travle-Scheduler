@@ -35,6 +35,7 @@ class ScheduleItem {
   final int minute;
   final String placeName;
   final String memo;
+  final String mapUrl;
 
   const ScheduleItem({
     required this.id,
@@ -43,6 +44,7 @@ class ScheduleItem {
     required this.minute,
     required this.placeName,
     required this.memo,
+    this.mapUrl = '',
   });
 
   String get formattedTime =>
@@ -57,6 +59,7 @@ class ScheduleItem {
     int? minute,
     String? placeName,
     String? memo,
+    String? mapUrl,
   }) {
     return ScheduleItem(
       id: id ?? this.id,
@@ -65,6 +68,7 @@ class ScheduleItem {
       minute: minute ?? this.minute,
       placeName: placeName ?? this.placeName,
       memo: memo ?? this.memo,
+      mapUrl: mapUrl ?? this.mapUrl,
     );
   }
 
@@ -75,6 +79,7 @@ class ScheduleItem {
         'minute': minute,
         'placeName': placeName,
         'memo': memo,
+        'mapUrl': mapUrl,
       };
 
   factory ScheduleItem.fromJson(Map<String, dynamic> json) {
@@ -85,6 +90,7 @@ class ScheduleItem {
       minute: json['minute'] as int? ?? 0,
       placeName: json['placeName'] as String? ?? '',
       memo: json['memo'] as String? ?? '',
+      mapUrl: json['mapUrl'] as String? ?? '',
     );
   }
 }
