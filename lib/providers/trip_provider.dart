@@ -246,12 +246,6 @@ class TripProvider extends ChangeNotifier {
             .map((e) => ScheduleItem.fromJson(e as Map<String, dynamic>))
             .toList();
       }
-      final packList = data['packing'] as List<dynamic>?;
-      if (packList != null) {
-        _packingItems = packList
-            .map((e) => PackingItem.fromJson(e as Map<String, dynamic>))
-            .toList();
-      }
       final days = data['totalDays'] as int?;
       if (days != null && days >= 1) {
         _totalDays = days;
@@ -280,7 +274,6 @@ class TripProvider extends ChangeNotifier {
   Future<void> _pushToCloud() async {
     final payload = jsonEncode({
       'schedules': _schedules.map((e) => e.toJson()).toList(),
-      'packing': _packingItems.map((e) => e.toJson()).toList(),
       'totalDays': _totalDays,
       'initialCash': _initialCashByCurrency,
       'cashExpenses': _cashExpenses.map((e) => e.toJson()).toList(),
@@ -480,7 +473,6 @@ class TripProvider extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     final encoded = jsonEncode(_packingItems.map((e) => e.toJson()).toList());
     await prefs.setString(_keyPacking, encoded);
-    await _pushToCloud();
   }
 
   // ==================== Exchange Rate Logic ====================
