@@ -32,6 +32,91 @@ class _HomeScreenState extends State<HomeScreen> {
     '현지 회화',
   ];
 
+  void _showCountryPickerSheet(BuildContext context, TripProvider provider) {
+    final currentCode = provider.selectedCountry.code;
+    final colorScheme = Theme.of(context).colorScheme;
+
+    showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    '여행 국가 선택',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              ...DefaultTripData.countries.map((c) {
+                final isSelected = c.code == currentCode;
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  decoration: BoxDecoration(
+                    color: isSelected
+                        ? colorScheme.primaryContainer.withValues(alpha: 0.7)
+                        : Colors.white,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: isSelected
+                          ? colorScheme.primary
+                          : colorScheme.outlineVariant.withValues(alpha: 0.5),
+                      width: isSelected ? 1.5 : 1,
+                    ),
+                  ),
+                  child: ListTile(
+                    leading: Text(c.flag, style: const TextStyle(fontSize: 24)),
+                    title: Text(
+                      c.name,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: isSelected
+                            ? colorScheme.primary
+                            : colorScheme.onSurface,
+                      ),
+                    ),
+                    subtitle: Text(
+                      '${c.currencyCode} (${c.currencyName}) · ${c.languageLabel}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    trailing: isSelected
+                        ? Icon(Icons.check_circle, color: colorScheme.primary)
+                        : const Icon(Icons.chevron_right),
+                    onTap: () {
+                      provider.selectCountry(c.code);
+                      Navigator.pop(ctx);
+                    },
+                  ),
+                );
+              }),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<TripProvider>();
@@ -55,50 +140,46 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             const Spacer(),
-            // Universal Travel Country Selector Dropdown
-            Container(
-              height: 38,
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              decoration: BoxDecoration(
-                color: colorScheme.primaryContainer.withValues(alpha: 0.7),
+            // iOS-friendly large tap target button -> ModalBottomSheet
+            Material(
+              color: colorScheme.primaryContainer.withValues(alpha: 0.75),
+              borderRadius: BorderRadius.circular(12),
+              child: InkWell(
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: colorScheme.primary.withValues(alpha: 0.2),
-                ),
-              ),
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<String>(
-                  value: country.code,
-                  isDense: true,
-                  icon: Icon(
-                    Icons.keyboard_arrow_down_rounded,
-                    color: colorScheme.primary,
-                    size: 20,
+                onTap: () => _showCountryPickerSheet(context, provider),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 40),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
                   ),
-                  borderRadius: BorderRadius.circular(14),
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: colorScheme.primary,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: colorScheme.primary.withValues(alpha: 0.25),
+                    ),
                   ),
-                  items: DefaultTripData.countries.map((c) {
-                    return DropdownMenuItem<String>(
-                      value: c.code,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(c.flag, style: const TextStyle(fontSize: 16)),
-                          const SizedBox(width: 6),
-                          Text('${c.name} · ${c.currencyCode}'),
-                        ],
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(country.flag, style: const TextStyle(fontSize: 17)),
+                      const SizedBox(width: 6),
+                      Text(
+                        '${country.name} · ${country.currencyCode}',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: colorScheme.primary,
+                        ),
                       ),
-                    );
-                  }).toList(),
-                  onChanged: (code) {
-                    if (code != null) {
-                      provider.selectCountry(code);
-                    }
-                  },
+                      const SizedBox(width: 2),
+                      Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        color: colorScheme.primary,
+                        size: 20,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
