@@ -192,7 +192,7 @@ class TripProvider extends ChangeNotifier {
 
   // ==================== Firestore Cloud Sync (Android <-> iPhone) ====================
 
-  Future<void> syncFromCloud({bool silent = false}) async {
+  Future<void> syncFromCloud({bool silent = false, bool force = false}) async {
     if (_isSyncing) return;
     _isSyncing = true;
     if (!silent) notifyListeners();
@@ -212,7 +212,7 @@ class TripProvider extends ChangeNotifier {
                   as String?;
           final remoteUpdatedMs = int.tryParse(remoteUpdatedStr ?? '0') ?? 0;
 
-          if (remoteUpdatedMs > _lastUpdatedMs) {
+          if (force || remoteUpdatedMs > _lastUpdatedMs) {
             final payloadStr =
                 (fields['payload'] as Map<String, dynamic>?)?['stringValue']
                     as String?;
@@ -222,7 +222,6 @@ class TripProvider extends ChangeNotifier {
           }
         }
       } else if (res.statusCode == 404) {
-        // Document does not exist yet -> push initial local state
         _isCloudConnected = true;
         await _pushToCloud();
       }
@@ -232,6 +231,10 @@ class TripProvider extends ChangeNotifier {
       _isSyncing = false;
       notifyListeners();
     }
+  }
+
+  Future<void> forceUploadToCloud() async {
+    await _pushToCloud();
   }
 
   Future<void> _applyRemotePayload(String payloadStr, int remoteUpdatedMs) async {
@@ -275,7 +278,8 @@ class TripProvider extends ChangeNotifier {
   }
 
   Future<void> _pushToCloud() async {
-    _lastUpdatedMs = DateTime.now().millisecondsSinceEpoch;
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    _lastUpdatedMs = nowMs > _lastUpdatedMs ? nowMs : _lastUpdatedMs + 1;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_keyUpdatedAtMs, _lastUpdatedMs);
 

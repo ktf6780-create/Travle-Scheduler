@@ -119,6 +119,34 @@ class PackingTab extends StatelessWidget {
     );
   }
 
+  void _confirmDeleteItem(
+    BuildContext context,
+    TripProvider provider,
+    PackingItem item,
+  ) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('준비물 삭제'),
+        content: Text('\'${item.name}\' 항목을 삭제하시겠습니까?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('취소'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () {
+              provider.deletePackingItem(item.id);
+              Navigator.pop(ctx);
+            },
+            child: const Text('삭제'),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _confirmResetAll(BuildContext context, TripProvider provider) {
     showDialog<void>(
       context: context,
@@ -370,7 +398,8 @@ class PackingTab extends StatelessWidget {
                               size: 19,
                               color: colorScheme.onSurfaceVariant,
                             ),
-                            onPressed: () => provider.deletePackingItem(item.id),
+                            onPressed: () =>
+                                _confirmDeleteItem(context, provider, item),
                           ),
                         ],
                       ),

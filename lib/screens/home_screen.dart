@@ -71,11 +71,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            IconButton(
-              tooltip: provider.isCloudConnected ? '실시간 동기화됨 (눌러서 새로고침)' : '클라우드 동기화',
-              onPressed: provider.isSyncing
-                  ? null
-                  : () => provider.syncFromCloud(),
+            PopupMenuButton<String>(
+              tooltip: '실시간 클라우드 동기화',
               icon: provider.isSyncing
                   ? const SizedBox(
                       width: 18,
@@ -86,11 +83,38 @@ class _HomeScreenState extends State<HomeScreen> {
                       provider.isCloudConnected
                           ? Icons.cloud_done_outlined
                           : Icons.cloud_sync_outlined,
-                      size: 21,
+                      size: 22,
                       color: provider.isCloudConnected
                           ? Colors.green.shade700
                           : colorScheme.onSurfaceVariant,
                     ),
+              onSelected: (val) async {
+                if (val == 'pull') {
+                  await provider.syncFromCloud(force: true);
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('클라우드 최신 내용을 불러왔습니다.')),
+                    );
+                  }
+                } else if (val == 'push') {
+                  await provider.forceUploadToCloud();
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('내 화면 내용을 클라우드에 저장했습니다.')),
+                    );
+                  }
+                }
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: 'pull',
+                  child: Text('☁️ 최신 내용 불러오기'),
+                ),
+                PopupMenuItem(
+                  value: 'push',
+                  child: Text('⬆️ 내 내용으로 동기화하기'),
+                ),
+              ],
             ),
           ],
         ),
