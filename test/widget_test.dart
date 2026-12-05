@@ -6,7 +6,7 @@ void main() {
     await tester.pumpWidget(const JapanTripMateApp());
     expect(find.text('일정'), findsOneWidget);
     expect(find.text('준비물'), findsOneWidget);
-    expect(find.text('환율'), findsOneWidget);
+    expect(find.text('환율·현금'), findsOneWidget);
     expect(find.text('회화'), findsOneWidget);
   });
 }

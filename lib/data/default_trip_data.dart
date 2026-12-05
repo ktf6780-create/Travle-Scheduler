@@ -3,76 +3,6 @@ import '../models/trip_models.dart';
 class DefaultTripData {
   static const List<TravelCountry> countries = [
     TravelCountry(
-      code: 'JP',
-      name: '일본',
-      flag: '🇯🇵',
-      currencyCode: 'JPY',
-      currencySymbol: '¥',
-      currencyName: '엔',
-      rateUnit: 100,
-      defaultKrwPer1Unit: 9.20,
-      languageLabel: '일본어',
-      speechLang: 'ja-JP',
-      quickAmounts: [500, 1000, 3000, 5000, 10000],
-      defaultInputAmount: '1000',
-    ),
-    TravelCountry(
-      code: 'TH',
-      name: '태국',
-      flag: '🇹🇭',
-      currencyCode: 'THB',
-      currencySymbol: '฿',
-      currencyName: '바트',
-      rateUnit: 1,
-      defaultKrwPer1Unit: 40.5,
-      languageLabel: '태국어',
-      speechLang: 'th-TH',
-      quickAmounts: [50, 100, 300, 500, 1000],
-      defaultInputAmount: '100',
-    ),
-    TravelCountry(
-      code: 'VN',
-      name: '베트남',
-      flag: '🇻🇳',
-      currencyCode: 'VND',
-      currencySymbol: '₫',
-      currencyName: '동',
-      rateUnit: 10000,
-      defaultKrwPer1Unit: 0.055,
-      languageLabel: '베트남어',
-      speechLang: 'vi-VN',
-      quickAmounts: [20000, 50000, 100000, 200000, 500000],
-      defaultInputAmount: '100000',
-    ),
-    TravelCountry(
-      code: 'EU',
-      name: '유럽',
-      flag: '🇪🇺',
-      currencyCode: 'EUR',
-      currencySymbol: '€',
-      currencyName: '유로',
-      rateUnit: 1,
-      defaultKrwPer1Unit: 1500.0,
-      languageLabel: '프랑스어·영어',
-      speechLang: 'fr-FR',
-      quickAmounts: [5, 10, 20, 50, 100],
-      defaultInputAmount: '20',
-    ),
-    TravelCountry(
-      code: 'US',
-      name: '미국·북미',
-      flag: '🇺🇸',
-      currencyCode: 'USD',
-      currencySymbol: '\$',
-      currencyName: '달러',
-      rateUnit: 1,
-      defaultKrwPer1Unit: 1380.0,
-      languageLabel: '영어',
-      speechLang: 'en-US',
-      quickAmounts: [5, 10, 20, 50, 100],
-      defaultInputAmount: '20',
-    ),
-    TravelCountry(
       code: 'TW',
       name: '대만',
       flag: '🇹🇼',
@@ -89,10 +19,7 @@ class DefaultTripData {
   ];
 
   static TravelCountry countryByCode(String code) {
-    return countries.firstWhere(
-      (c) => c.code == code,
-      orElse: () => countries.first,
-    );
+    return countries.first;
   }
 
   static const List<String> packingCategories = [
@@ -181,7 +108,7 @@ class DefaultTripData {
       ];
 
   static List<PhraseItem> phrasesForCountry(String countryCode) {
-    return _phrasesByCountry[countryCode] ?? _phrasesByCountry['JP']!;
+    return _phrasesByCountry['TW']!;
   }
 
   static const Map<String, List<PhraseItem>> _phrasesByCountry = {
