@@ -19,7 +19,7 @@ class JapanTripMateApp extends StatelessWidget {
     return ChangeNotifierProvider(
       create: (_) => TripProvider()..init(),
       child: MaterialApp(
-        title: 'Japan Trip Mate',
+        title: 'Travle scheduler',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           useMaterial3: true,

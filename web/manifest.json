@@ -1,6 +1,6 @@
 {
-    "name": "올인원 해외여행 비서",
-    "short_name": "여행비서",
+    "name": "Travle scheduler",
+    "short_name": "Travle scheduler",
     "start_url": ".",
     "scope": ".",
     "display": "standalone",
