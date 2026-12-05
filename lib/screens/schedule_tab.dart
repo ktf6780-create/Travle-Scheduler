@@ -9,11 +9,23 @@ class ScheduleTab extends StatelessWidget {
   const ScheduleTab({super.key});
 
   Future<void> _openGoogleMaps(BuildContext context, String placeName) async {
-    final query = Uri.encodeComponent(placeName);
+    final trimmed = placeName.trim();
+    if (trimmed.isEmpty) return;
+    final lower = trimmed.toLowerCase();
+    final hasTaiwan = trimmed.contains('대만') ||
+        trimmed.contains('타이베이') ||
+        trimmed.contains('타이페이') ||
+        lower.contains('taiwan') ||
+        lower.contains('taipei');
+    final searchQuery = hasTaiwan ? trimmed : '$trimmed Taiwan';
     final uri = Uri.parse(
-      'https://www.google.com/maps/search/?api=1&query=$query',
+      'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(searchQuery)}',
     );
-    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    final launched = await launchUrl(
+      uri,
+      mode: LaunchMode.externalApplication,
+      webOnlyWindowName: '_blank',
+    );
     if (!launched && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('구글 지도를 열 수 없습니다.')),
@@ -131,7 +143,7 @@ class ScheduleTab extends StatelessWidget {
                     TextField(
                       controller: placeController,
                       decoration: const InputDecoration(
-                        labelText: '장소명 (예: 시부야 스크램블 교차로)',
+                        labelText: '장소명 또는 호텔명 (예: 타이베이 101, 시먼딩 호텔)',
                         border: OutlineInputBorder(),
                         prefixIcon: Icon(Icons.place_outlined),
                       ),

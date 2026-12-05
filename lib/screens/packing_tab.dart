@@ -318,8 +318,10 @@ class PackingTab extends StatelessWidget {
                   const Divider(height: 1),
                   ...items.map((item) {
                     return ListTile(
-                      dense: true,
-                      contentPadding: const EdgeInsets.only(left: 8, right: 4),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 2,
+                      ),
                       leading: Checkbox(
                         value: item.isChecked,
                         shape: RoundedRectangleBorder(
