@@ -20,7 +20,7 @@ class TripProvider extends ChangeNotifier {
   static const String _keyTotalDays = 'utm_total_days_v2';
   static const String _keyInitialCashMap = 'utm_initial_cash_map_v2';
   static const String _keyCashExpenses = 'utm_cash_expenses_v2';
-  static const String _keyUpdatedAtMs = 'utm_updated_at_ms_v2';
+  static const String _keyUpdatedAtMs = 'utm_server_update_time_v3';
 
   TravelCountry _selectedCountry = DefaultTripData.countries.first;
   List<ScheduleItem> _schedules = [];
@@ -41,8 +41,8 @@ class TripProvider extends ChangeNotifier {
   String? _rateError;
   bool _isInitialized = false;
 
-  // Cloud Sync state
-  int _lastUpdatedMs = 0;
+  // Cloud Sync state (uses Firestore server updateTime to avoid device clock skew)
+  String _lastServerUpdateTime = '';
   bool _isSyncing = false;
   bool _isCloudConnected = false;
   Timer? _syncTimer;
@@ -166,7 +166,7 @@ class TripProvider extends ChangeNotifier {
       }
     }
 
-    _lastUpdatedMs = prefs.getInt(_keyUpdatedAtMs) ?? 0;
+    _lastServerUpdateTime = prefs.getString(_keyUpdatedAtMs) ?? '';
 
     _isInitialized = true;
     notifyListeners();
@@ -175,11 +175,11 @@ class TripProvider extends ChangeNotifier {
       fetchLiveExchangeRate();
     }
 
-    // Pull latest shared trip data from Firestore & start 5-second auto-sync
+    // Pull latest shared trip data from Firestore & start 4-second auto-sync
     await syncFromCloud();
     _syncTimer?.cancel();
     _syncTimer = Timer.periodic(
-      const Duration(seconds: 5),
+      const Duration(seconds: 4),
       (_) => syncFromCloud(silent: true),
     );
   }
@@ -205,20 +205,17 @@ class TripProvider extends ChangeNotifier {
       if (res.statusCode == 200) {
         _isCloudConnected = true;
         final body = jsonDecode(res.body) as Map<String, dynamic>;
+        final serverUpdateTime = body['updateTime'] as String? ?? '';
         final fields = body['fields'] as Map<String, dynamic>?;
-        if (fields != null) {
-          final remoteUpdatedStr =
-              (fields['updatedAtMs'] as Map<String, dynamic>?)?['integerValue']
+        if (fields != null &&
+            (force ||
+                (serverUpdateTime.isNotEmpty &&
+                    serverUpdateTime != _lastServerUpdateTime))) {
+          final payloadStr =
+              (fields['payload'] as Map<String, dynamic>?)?['stringValue']
                   as String?;
-          final remoteUpdatedMs = int.tryParse(remoteUpdatedStr ?? '0') ?? 0;
-
-          if (force || remoteUpdatedMs > _lastUpdatedMs) {
-            final payloadStr =
-                (fields['payload'] as Map<String, dynamic>?)?['stringValue']
-                    as String?;
-            if (payloadStr != null && payloadStr.isNotEmpty) {
-              await _applyRemotePayload(payloadStr, remoteUpdatedMs);
-            }
+          if (payloadStr != null && payloadStr.isNotEmpty) {
+            await _applyRemotePayload(payloadStr, serverUpdateTime);
           }
         }
       } else if (res.statusCode == 404) {
@@ -237,7 +234,10 @@ class TripProvider extends ChangeNotifier {
     await _pushToCloud();
   }
 
-  Future<void> _applyRemotePayload(String payloadStr, int remoteUpdatedMs) async {
+  Future<void> _applyRemotePayload(
+    String payloadStr,
+    String serverUpdateTime,
+  ) async {
     try {
       final data = jsonDecode(payloadStr) as Map<String, dynamic>;
       final schList = data['schedules'] as List<dynamic>?;
@@ -271,18 +271,13 @@ class TripProvider extends ChangeNotifier {
             .toList();
       }
 
-      _lastUpdatedMs = remoteUpdatedMs;
+      _lastServerUpdateTime = serverUpdateTime;
       await _saveAllLocalOnly();
       notifyListeners();
     } catch (_) {}
   }
 
   Future<void> _pushToCloud() async {
-    final nowMs = DateTime.now().millisecondsSinceEpoch;
-    _lastUpdatedMs = nowMs > _lastUpdatedMs ? nowMs : _lastUpdatedMs + 1;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(_keyUpdatedAtMs, _lastUpdatedMs);
-
     final payload = jsonEncode({
       'schedules': _schedules.map((e) => e.toJson()).toList(),
       'packing': _packingItems.map((e) => e.toJson()).toList(),
@@ -298,13 +293,16 @@ class TripProvider extends ChangeNotifier {
             headers: {'Content-Type': 'application/json'},
             body: jsonEncode({
               'fields': {
-                'updatedAtMs': {'integerValue': _lastUpdatedMs.toString()},
                 'payload': {'stringValue': payload},
               },
             }),
           )
           .timeout(const Duration(seconds: 6));
       if (res.statusCode == 200) {
+        final body = jsonDecode(res.body) as Map<String, dynamic>;
+        _lastServerUpdateTime = body['updateTime'] as String? ?? '';
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(_keyUpdatedAtMs, _lastServerUpdateTime);
         _isCloudConnected = true;
         notifyListeners();
       }
@@ -330,7 +328,7 @@ class TripProvider extends ChangeNotifier {
       _keyCashExpenses,
       jsonEncode(_cashExpenses.map((e) => e.toJson()).toList()),
     );
-    await prefs.setInt(_keyUpdatedAtMs, _lastUpdatedMs);
+    await prefs.setString(_keyUpdatedAtMs, _lastServerUpdateTime);
   }
 
   // ==================== Country Selection ====================
