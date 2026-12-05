@@ -17,10 +17,10 @@ class _PhrasesTabState extends State<PhrasesTab> {
   String _selectedCategory = '전체';
   String? _speakingId;
 
-  void _speak(PhraseItem item, String defaultLang) {
+  Future<void> _speak(PhraseItem item, String defaultLang) async {
     final lang = item.speechLangOverride ?? defaultLang;
-    final ok = SpeechService.speak(item.localText, lang: lang);
     setState(() => _speakingId = item.id);
+    final ok = await SpeechService.speak(item.localText, lang: lang);
 
     Future.delayed(const Duration(seconds: 2), () {
       if (mounted && _speakingId == item.id) {
@@ -31,7 +31,7 @@ class _PhrasesTabState extends State<PhrasesTab> {
     if (!ok && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('현재 브라우저에서 음성 합성(Web Speech API)을 지원하지 않습니다.'),
+          content: Text('기기에서 해당 언어의 음성 데이터를 찾을 수 없습니다. (설정 > TTS 확인)'),
         ),
       );
     }
