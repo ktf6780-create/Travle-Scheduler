@@ -14,6 +14,8 @@ class TripProvider extends ChangeNotifier {
   static const String _keyRateUpdatedMap = 'utm_rate_updated_map_v2';
   static const String _keyManualMap = 'utm_manual_map_v2';
   static const String _keyTotalDays = 'utm_total_days_v2';
+  static const String _keyInitialCashMap = 'utm_initial_cash_map_v2';
+  static const String _keyCashExpenses = 'utm_cash_expenses_v2';
 
   TravelCountry _selectedCountry = DefaultTripData.countries.first;
   List<ScheduleItem> _schedules = [];
@@ -25,6 +27,10 @@ class TripProvider extends ChangeNotifier {
   final Map<String, double> _ratesByCurrency = {};
   final Map<String, String> _rateUpdatedByCurrency = {};
   final Map<String, bool> _isManualByCurrency = {};
+
+  // Per-currency cash wallet storage
+  final Map<String, double> _initialCashByCurrency = {};
+  List<CashExpense> _cashExpenses = [];
 
   bool _isLoadingRate = false;
   String? _rateError;
@@ -121,6 +127,30 @@ class TripProvider extends ChangeNotifier {
           if (v is bool) _isManualByCurrency[k] = v;
         });
       } catch (_) {}
+    }
+
+    // Load saved cash wallet data
+    final initialCashStr = prefs.getString(_keyInitialCashMap);
+    if (initialCashStr != null) {
+      try {
+        final Map<String, dynamic> decoded =
+            jsonDecode(initialCashStr) as Map<String, dynamic>;
+        decoded.forEach((k, v) {
+          if (v is num) _initialCashByCurrency[k] = v.toDouble();
+        });
+      } catch (_) {}
+    }
+
+    final expensesStr = prefs.getString(_keyCashExpenses);
+    if (expensesStr != null) {
+      try {
+        final List<dynamic> decoded = jsonDecode(expensesStr) as List<dynamic>;
+        _cashExpenses = decoded
+            .map((e) => CashExpense.fromJson(e as Map<String, dynamic>))
+            .toList();
+      } catch (_) {
+        _cashExpenses = [];
+      }
     }
 
     _isInitialized = true;
@@ -326,5 +356,84 @@ class TripProvider extends ChangeNotifier {
     await prefs.setString(_keyRatesMap, jsonEncode(_ratesByCurrency));
     await prefs.setString(_keyRateUpdatedMap, jsonEncode(_rateUpdatedByCurrency));
     await prefs.setString(_keyManualMap, jsonEncode(_isManualByCurrency));
+  }
+
+  // ==================== Cash Wallet Logic (Per Currency) ====================
+
+  double get currentInitialCash =>
+      _initialCashByCurrency[_selectedCountry.currencyCode] ?? 0.0;
+
+  List<CashExpense> get currentCurrencyExpenses {
+    final currency = _selectedCountry.currencyCode;
+    final list =
+        _cashExpenses.where((e) => e.currencyCode == currency).toList();
+    list.sort((a, b) => b.createdAtIso.compareTo(a.createdAtIso));
+    return list;
+  }
+
+  double get currentTotalSpent =>
+      currentCurrencyExpenses.fold(0.0, (sum, e) => sum + e.amount);
+
+  double get currentRemainingCash => currentInitialCash - currentTotalSpent;
+
+  Future<void> setInitialCash(double amount) async {
+    if (amount < 0) return;
+    _initialCashByCurrency[_selectedCountry.currencyCode] = amount;
+    notifyListeners();
+    await _saveCashWallet();
+  }
+
+  Future<void> addInitialCash(double additionalAmount) async {
+    if (additionalAmount <= 0) return;
+    final currency = _selectedCountry.currencyCode;
+    _initialCashByCurrency[currency] =
+        (_initialCashByCurrency[currency] ?? 0.0) + additionalAmount;
+    notifyListeners();
+    await _saveCashWallet();
+  }
+
+  Future<void> addCashExpense({
+    required double amount,
+    required String category,
+    required String memo,
+  }) async {
+    if (amount <= 0) return;
+    final item = CashExpense(
+      id: 'exp_${DateTime.now().millisecondsSinceEpoch}',
+      currencyCode: _selectedCountry.currencyCode,
+      amount: amount,
+      category: category,
+      memo: memo,
+      createdAtIso: DateTime.now().toIso8601String(),
+    );
+    _cashExpenses.insert(0, item);
+    notifyListeners();
+    await _saveCashWallet();
+  }
+
+  Future<void> deleteCashExpense(String id) async {
+    _cashExpenses.removeWhere((e) => e.id == id);
+    notifyListeners();
+    await _saveCashWallet();
+  }
+
+  Future<void> resetCurrentCashWallet() async {
+    final currency = _selectedCountry.currencyCode;
+    _initialCashByCurrency[currency] = 0.0;
+    _cashExpenses.removeWhere((e) => e.currencyCode == currency);
+    notifyListeners();
+    await _saveCashWallet();
+  }
+
+  Future<void> _saveCashWallet() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _keyInitialCashMap,
+      jsonEncode(_initialCashByCurrency),
+    );
+    await prefs.setString(
+      _keyCashExpenses,
+      jsonEncode(_cashExpenses.map((e) => e.toJson()).toList()),
+    );
   }
 }

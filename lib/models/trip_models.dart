@@ -150,3 +150,42 @@ class PhraseItem {
     this.speechLangOverride,
   });
 }
+
+class CashExpense {
+  final String id;
+  final String currencyCode;
+  final double amount;
+  final String category;
+  final String memo;
+  final String createdAtIso;
+
+  const CashExpense({
+    required this.id,
+    required this.currencyCode,
+    required this.amount,
+    required this.category,
+    required this.memo,
+    required this.createdAtIso,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'currencyCode': currencyCode,
+        'amount': amount,
+        'category': category,
+        'memo': memo,
+        'createdAtIso': createdAtIso,
+      };
+
+  factory CashExpense.fromJson(Map<String, dynamic> json) {
+    return CashExpense(
+      id: json['id'] as String? ?? '',
+      currencyCode: json['currencyCode'] as String? ?? 'JPY',
+      amount: (json['amount'] as num?)?.toDouble() ?? 0.0,
+      category: json['category'] as String? ?? '식비',
+      memo: json['memo'] as String? ?? '',
+      createdAtIso:
+          json['createdAtIso'] as String? ?? DateTime.now().toIso8601String(),
+    );
+  }
+}
