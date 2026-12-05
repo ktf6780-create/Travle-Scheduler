@@ -71,6 +71,27 @@ class _HomeScreenState extends State<HomeScreen> {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
+            IconButton(
+              tooltip: provider.isCloudConnected ? '실시간 동기화됨 (눌러서 새로고침)' : '클라우드 동기화',
+              onPressed: provider.isSyncing
+                  ? null
+                  : () => provider.syncFromCloud(),
+              icon: provider.isSyncing
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Icon(
+                      provider.isCloudConnected
+                          ? Icons.cloud_done_outlined
+                          : Icons.cloud_sync_outlined,
+                      size: 21,
+                      color: provider.isCloudConnected
+                          ? Colors.green.shade700
+                          : colorScheme.onSurfaceVariant,
+                    ),
+            ),
           ],
         ),
         bottom: PreferredSize(
