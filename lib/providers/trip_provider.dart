@@ -281,6 +281,15 @@ class TripProvider extends ChangeNotifier {
     await _savePacking();
   }
 
+  Future<void> updatePackingItem(PackingItem updated) async {
+    final idx = _packingItems.indexWhere((i) => i.id == updated.id);
+    if (idx != -1) {
+      _packingItems[idx] = updated;
+      notifyListeners();
+      await _savePacking();
+    }
+  }
+
   Future<void> deletePackingItem(String id) async {
     _packingItems.removeWhere((i) => i.id == id);
     notifyListeners();

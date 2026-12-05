@@ -2,15 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../data/default_trip_data.dart';
+import '../models/trip_models.dart';
 import '../providers/trip_provider.dart';
 
 class PackingTab extends StatelessWidget {
   const PackingTab({super.key});
 
-  void _showAddItemDialog(BuildContext context) {
+  void _showItemEditor(BuildContext context, {PackingItem? existing}) {
     final provider = context.read<TripProvider>();
-    final nameController = TextEditingController();
-    String selectedCategory = DefaultTripData.packingCategories.first;
+    final nameController = TextEditingController(text: existing?.name ?? '');
+    String selectedCategory = existing != null &&
+            DefaultTripData.packingCategories.contains(existing.category)
+        ? existing.category
+        : DefaultTripData.packingCategories.first;
 
     showModalBottomSheet<void>(
       context: context,
@@ -22,6 +26,19 @@ class PackingTab extends StatelessWidget {
       builder: (ctx) {
         return StatefulBuilder(
           builder: (ctx, setModalState) {
+            void save() {
+              final name = nameController.text.trim();
+              if (name.isEmpty) return;
+              if (existing == null) {
+                provider.addPackingItem(selectedCategory, name);
+              } else {
+                provider.updatePackingItem(
+                  existing.copyWith(category: selectedCategory, name: name),
+                );
+              }
+              Navigator.pop(ctx);
+            }
+
             return Padding(
               padding: EdgeInsets.only(
                 left: 20,
@@ -29,80 +46,71 @@ class PackingTab extends StatelessWidget {
                 top: 20,
                 bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        '준비물 추가',
-                        style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.w700,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          existing == null ? '준비물 추가' : '준비물 수정',
+                          style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                        ),
+                        IconButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          icon: const Icon(Icons.close),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    DropdownButtonFormField<String>(
+                      initialValue: selectedCategory,
+                      decoration: const InputDecoration(
+                        labelText: '카테고리',
+                        border: OutlineInputBorder(),
+                        prefixIcon: Icon(Icons.category_outlined),
+                      ),
+                      items: DefaultTripData.packingCategories
+                          .map(
+                            (cat) => DropdownMenuItem(
+                              value: cat,
+                              child: Text(cat),
                             ),
-                      ),
-                      IconButton(
-                        onPressed: () => Navigator.pop(ctx),
-                        icon: const Icon(Icons.close),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  DropdownButtonFormField<String>(
-                    initialValue: selectedCategory,
-                    decoration: const InputDecoration(
-                      labelText: '카테고리',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.category_outlined),
-                    ),
-                    items: DefaultTripData.packingCategories
-                        .map(
-                          (cat) => DropdownMenuItem(
-                            value: cat,
-                            child: Text(cat),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (val) {
-                      if (val != null) {
-                        setModalState(() => selectedCategory = val);
-                      }
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: nameController,
-                    autofocus: true,
-                    decoration: const InputDecoration(
-                      labelText: '준비물 이름 (예: 멀티탭, 지퍼백)',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.luggage_outlined),
-                    ),
-                    onSubmitted: (_) {
-                      final name = nameController.text.trim();
-                      if (name.isNotEmpty) {
-                        provider.addPackingItem(selectedCategory, name);
-                        Navigator.pop(ctx);
-                      }
-                    },
-                  ),
-                  const SizedBox(height: 20),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 50,
-                    child: FilledButton.icon(
-                      onPressed: () {
-                        final name = nameController.text.trim();
-                        if (name.isEmpty) return;
-                        provider.addPackingItem(selectedCategory, name);
-                        Navigator.pop(ctx);
+                          )
+                          .toList(),
+                      onChanged: (val) {
+                        if (val != null) {
+                          setModalState(() => selectedCategory = val);
+                        }
                       },
-                      icon: const Icon(Icons.add_task),
-                      label: const Text('체크리스트에 추가'),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: nameController,
+                      autofocus: true,
+                      decoration: const InputDecoration(
+                        labelText: '준비물 이름 (예: 멀티탭, 지퍼백)',
+                        border: OutlineInputBorder(),
+                        prefixIcon: Icon(Icons.luggage_outlined),
+                      ),
+                      onSubmitted: (_) => save(),
+                    ),
+                    const SizedBox(height: 20),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 50,
+                      child: FilledButton.icon(
+                        onPressed: save,
+                        icon: Icon(existing == null ? Icons.add_task : Icons.check),
+                        label: Text(existing == null ? '체크리스트에 추가' : '수정 완료'),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             );
           },
@@ -166,7 +174,7 @@ class PackingTab extends StatelessWidget {
     return Scaffold(
       backgroundColor: Colors.transparent,
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showAddItemDialog(context),
+        onPressed: () => _showItemEditor(context),
         icon: const Icon(Icons.add),
         label: const Text('항목 추가'),
       ),
@@ -342,13 +350,29 @@ class PackingTab extends StatelessWidget {
                               : colorScheme.onSurface,
                         ),
                       ),
-                      trailing: IconButton(
-                        icon: Icon(
-                          Icons.delete_outline,
-                          size: 19,
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                        onPressed: () => provider.deletePackingItem(item.id),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            tooltip: '수정',
+                            icon: Icon(
+                              Icons.edit_outlined,
+                              size: 19,
+                              color: colorScheme.primary,
+                            ),
+                            onPressed: () =>
+                                _showItemEditor(context, existing: item),
+                          ),
+                          IconButton(
+                            tooltip: '삭제',
+                            icon: Icon(
+                              Icons.delete_outline,
+                              size: 19,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                            onPressed: () => provider.deletePackingItem(item.id),
+                          ),
+                        ],
                       ),
                       onTap: () => provider.togglePackingItem(item.id),
                     );
