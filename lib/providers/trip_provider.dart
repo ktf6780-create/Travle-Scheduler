@@ -439,10 +439,11 @@ class TripProvider extends ChangeNotifier {
     return items;
   }
 
-  /// Actual real-date & real-time based next upcoming schedule
+  /// Actual real-date & real-time (minute precision) based next upcoming schedule
   ScheduleItem? get nextUpcomingSchedule {
     if (_schedules.isEmpty) return null;
     final now = DateTime.now();
+    final nowMinute = DateTime(now.year, now.month, now.day, now.hour, now.minute);
 
     final sorted = List<ScheduleItem>.from(_schedules);
     sorted.sort((a, b) {
@@ -452,7 +453,7 @@ class TripProvider extends ChangeNotifier {
     });
 
     for (final item in sorted) {
-      if (!_scheduleDateTime(item).isBefore(now)) {
+      if (!_scheduleDateTime(item).isBefore(nowMinute)) {
         return item;
       }
     }
