@@ -195,3 +195,62 @@ class CashExpense {
     );
   }
 }
+
+class SavedTripRecord {
+  final String id;
+  final String title;
+  final String savedAtIso;
+  final String startDateIso;
+  final int totalDays;
+  final List<ScheduleItem> schedules;
+  final Map<String, double> initialCash;
+  final List<CashExpense> cashExpenses;
+
+  const SavedTripRecord({
+    required this.id,
+    required this.title,
+    required this.savedAtIso,
+    required this.startDateIso,
+    required this.totalDays,
+    required this.schedules,
+    required this.initialCash,
+    required this.cashExpenses,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'savedAtIso': savedAtIso,
+        'startDateIso': startDateIso,
+        'totalDays': totalDays,
+        'schedules': schedules.map((e) => e.toJson()).toList(),
+        'initialCash': initialCash,
+        'cashExpenses': cashExpenses.map((e) => e.toJson()).toList(),
+      };
+
+  factory SavedTripRecord.fromJson(Map<String, dynamic> json) {
+    final cashMap = <String, double>{};
+    final rawCash = json['initialCash'] as Map<String, dynamic>?;
+    if (rawCash != null) {
+      rawCash.forEach((k, v) {
+        if (v is num) cashMap[k] = v.toDouble();
+      });
+    }
+    return SavedTripRecord(
+      id: json['id'] as String? ?? '',
+      title: json['title'] as String? ?? '저장된 여행',
+      savedAtIso:
+          json['savedAtIso'] as String? ?? DateTime.now().toIso8601String(),
+      startDateIso:
+          json['startDateIso'] as String? ?? DateTime.now().toIso8601String(),
+      totalDays: json['totalDays'] as int? ?? 3,
+      schedules: (json['schedules'] as List<dynamic>? ?? [])
+          .map((e) => ScheduleItem.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      initialCash: cashMap,
+      cashExpenses: (json['cashExpenses'] as List<dynamic>? ?? [])
+          .map((e) => CashExpense.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+}

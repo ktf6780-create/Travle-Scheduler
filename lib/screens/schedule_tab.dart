@@ -254,18 +254,73 @@ class ScheduleTab extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
         children: [
-          // 1. Next Schedule Hero Card
+          // 1. Next Schedule Hero Card (Real Date + Time based)
           _NextScheduleHeroCard(
             item: nextSchedule,
+            dayLabel: nextSchedule != null
+                ? 'Day ${nextSchedule.day} · ${provider.formatDayShort(nextSchedule.day)}'
+                : '',
             onOpenMaps: nextSchedule != null
                 ? () => _openGoogleMaps(context, nextSchedule)
                 : null,
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 14),
 
-          // 2. Day Selector Chips
+          // 1.5 Trip Start Date Selector Bar
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: colorScheme.outlineVariant.withValues(alpha: 0.45),
+              ),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.calendar_month_outlined,
+                  size: 18,
+                  color: colorScheme.primary,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '여행 시작일: ${provider.formatStartDateFull()}',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const Spacer(),
+                TextButton(
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                  onPressed: () async {
+                    final picked = await showDatePicker(
+                      context: context,
+                      initialDate: provider.tripStartDate,
+                      firstDate: DateTime(2024),
+                      lastDate: DateTime(2035),
+                    );
+                    if (picked != null) {
+                      provider.setTripStartDate(picked);
+                    }
+                  },
+                  child: const Text(
+                    '날짜 변경',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // 2. Day Selector Chips (with auto Date + Weekday)
           SizedBox(
-            height: 42,
+            height: 44,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: provider.totalDays + 1,
@@ -282,8 +337,9 @@ class ScheduleTab extends StatelessWidget {
                 final isSelected = provider.selectedDay == dayNum;
                 return ChoiceChip(
                   label: Text(
-                    'Day $dayNum',
+                    'Day $dayNum · ${provider.formatDayShort(dayNum)}',
                     style: TextStyle(
+                      fontSize: 12,
                       fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                       color: isSelected ? Colors.white : colorScheme.onSurface,
                     ),
@@ -353,10 +409,12 @@ class ScheduleTab extends StatelessWidget {
 
 class _NextScheduleHeroCard extends StatelessWidget {
   final ScheduleItem? item;
+  final String dayLabel;
   final VoidCallback? onOpenMaps;
 
   const _NextScheduleHeroCard({
     required this.item,
+    required this.dayLabel,
     required this.onOpenMaps,
   });
 
@@ -426,7 +484,7 @@ class _NextScheduleHeroCard extends StatelessWidget {
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            '바로 다음 스케줄 · Day ${item!.day}',
+                            '바로 다음 · $dayLabel',
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 12,

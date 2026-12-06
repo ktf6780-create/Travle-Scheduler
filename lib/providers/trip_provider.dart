@@ -21,12 +21,20 @@ class TripProvider extends ChangeNotifier {
   static const String _keyInitialCashMap = 'utm_initial_cash_map_v2';
   static const String _keyCashExpenses = 'utm_cash_expenses_v2';
   static const String _keyUpdatedAtMs = 'utm_server_update_time_v3';
+  static const String _keyTripStartDate = 'utm_trip_start_date_v3';
+  static const String _keySavedTrips = 'utm_saved_trips_v3';
 
   TravelCountry _selectedCountry = DefaultTripData.countries.first;
   List<ScheduleItem> _schedules = [];
   List<PackingItem> _packingItems = [];
   int _totalDays = 3;
   int _selectedDay = 1;
+  DateTime _tripStartDate = DateTime(
+    DateTime.now().year,
+    DateTime.now().month,
+    DateTime.now().day,
+  );
+  List<SavedTripRecord> _savedTrips = [];
 
   // Per-currency rate storage (currencyCode -> KRW per 1 local unit)
   final Map<String, double> _ratesByCurrency = {};
@@ -52,6 +60,8 @@ class TripProvider extends ChangeNotifier {
   List<PackingItem> get packingItems => _packingItems;
   int get totalDays => _totalDays;
   int get selectedDay => _selectedDay;
+  DateTime get tripStartDate => _tripStartDate;
+  List<SavedTripRecord> get savedTrips => _savedTrips;
   bool get isLoadingRate => _isLoadingRate;
   String? get rateError => _rateError;
   bool get isInitialized => _isInitialized;
@@ -168,6 +178,26 @@ class TripProvider extends ChangeNotifier {
 
     _lastServerUpdateTime = prefs.getString(_keyUpdatedAtMs) ?? '';
 
+    final startStr = prefs.getString(_keyTripStartDate);
+    if (startStr != null) {
+      final parsed = DateTime.tryParse(startStr);
+      if (parsed != null) {
+        _tripStartDate = DateTime(parsed.year, parsed.month, parsed.day);
+      }
+    }
+
+    final savedTripsStr = prefs.getString(_keySavedTrips);
+    if (savedTripsStr != null) {
+      try {
+        final List<dynamic> decoded = jsonDecode(savedTripsStr) as List<dynamic>;
+        _savedTrips = decoded
+            .map((e) => SavedTripRecord.fromJson(e as Map<String, dynamic>))
+            .toList();
+      } catch (_) {
+        _savedTrips = [];
+      }
+    }
+
     _isInitialized = true;
     notifyListeners();
 
@@ -264,6 +294,19 @@ class TripProvider extends ChangeNotifier {
             .map((e) => CashExpense.fromJson(e as Map<String, dynamic>))
             .toList();
       }
+      final remoteStartStr = data['tripStartDate'] as String?;
+      if (remoteStartStr != null) {
+        final parsed = DateTime.tryParse(remoteStartStr);
+        if (parsed != null) {
+          _tripStartDate = DateTime(parsed.year, parsed.month, parsed.day);
+        }
+      }
+      final savedList = data['savedTrips'] as List<dynamic>?;
+      if (savedList != null) {
+        _savedTrips = savedList
+            .map((e) => SavedTripRecord.fromJson(e as Map<String, dynamic>))
+            .toList();
+      }
 
       _lastServerUpdateTime = serverUpdateTime;
       await _saveAllLocalOnly();
@@ -275,8 +318,10 @@ class TripProvider extends ChangeNotifier {
     final payload = jsonEncode({
       'schedules': _schedules.map((e) => e.toJson()).toList(),
       'totalDays': _totalDays,
+      'tripStartDate': _tripStartDate.toIso8601String(),
       'initialCash': _initialCashByCurrency,
       'cashExpenses': _cashExpenses.map((e) => e.toJson()).toList(),
+      'savedTrips': _savedTrips.map((e) => e.toJson()).toList(),
     });
 
     try {
@@ -322,6 +367,11 @@ class TripProvider extends ChangeNotifier {
       jsonEncode(_cashExpenses.map((e) => e.toJson()).toList()),
     );
     await prefs.setString(_keyUpdatedAtMs, _lastServerUpdateTime);
+    await prefs.setString(_keyTripStartDate, _tripStartDate.toIso8601String());
+    await prefs.setString(
+      _keySavedTrips,
+      jsonEncode(_savedTrips.map((e) => e.toJson()).toList()),
+    );
   }
 
   // ==================== Country Selection ====================
@@ -341,7 +391,33 @@ class TripProvider extends ChangeNotifier {
     }
   }
 
-  // ==================== Schedule Logic ====================
+  // ==================== Schedule & Date Logic ====================
+
+  static const List<String> _weekdaysKo = ['월', '화', '수', '목', '금', '토', '일'];
+
+  DateTime dateForDay(int day) {
+    return _tripStartDate.add(Duration(days: day - 1));
+  }
+
+  String weekdayKo(DateTime dt) => _weekdaysKo[dt.weekday - 1];
+
+  String formatDayShort(int day) {
+    final dt = dateForDay(day);
+    return '${dt.month}/${dt.day}(${weekdayKo(dt)})';
+  }
+
+  String formatStartDateFull() {
+    final dt = _tripStartDate;
+    return '${dt.year}.${dt.month.toString().padLeft(2, '0')}.${dt.day.toString().padLeft(2, '0')} (${weekdayKo(dt)})';
+  }
+
+  Future<void> setTripStartDate(DateTime date) async {
+    _tripStartDate = DateTime(date.year, date.month, date.day);
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyTripStartDate, _tripStartDate.toIso8601String());
+    await _pushToCloud();
+  }
 
   void selectDay(int day) {
     _selectedDay = day;
@@ -363,28 +439,91 @@ class TripProvider extends ChangeNotifier {
     return items;
   }
 
+  /// Actual real-date & real-time based next upcoming schedule
   ScheduleItem? get nextUpcomingSchedule {
+    if (_schedules.isEmpty) return null;
     final now = DateTime.now();
-    final nowMinutes = now.hour * 60 + now.minute;
 
-    final todayItems = schedulesForDay(_selectedDay);
-    for (final item in todayItems) {
-      if (item.totalMinutes >= nowMinutes) {
+    final sorted = List<ScheduleItem>.from(_schedules);
+    sorted.sort((a, b) {
+      final dtA = _scheduleDateTime(a);
+      final dtB = _scheduleDateTime(b);
+      return dtA.compareTo(dtB);
+    });
+
+    for (final item in sorted) {
+      if (!_scheduleDateTime(item).isBefore(now)) {
         return item;
       }
     }
+    return sorted.last;
+  }
 
-    for (int d = _selectedDay + 1; d <= _totalDays; d++) {
-      final nextDayItems = schedulesForDay(d);
-      if (nextDayItems.isNotEmpty) {
-        return nextDayItems.first;
-      }
-    }
+  DateTime _scheduleDateTime(ScheduleItem item) {
+    final d = dateForDay(item.day);
+    return DateTime(d.year, d.month, d.day, item.hour, item.minute);
+  }
 
-    if (todayItems.isNotEmpty) {
-      return todayItems.first;
+  // ==================== Trip Archive (Save / Load Past Trips) ====================
+
+  Future<void> saveCurrentTripToArchive(String title) async {
+    final cleanTitle = title.trim().isEmpty
+        ? '${_tripStartDate.year}.${_tripStartDate.month}.${_tripStartDate.day} 여행'
+        : title.trim();
+    final record = SavedTripRecord(
+      id: 'trip_${DateTime.now().millisecondsSinceEpoch}',
+      title: cleanTitle,
+      savedAtIso: DateTime.now().toIso8601String(),
+      startDateIso: _tripStartDate.toIso8601String(),
+      totalDays: _totalDays,
+      schedules: List<ScheduleItem>.from(_schedules),
+      initialCash: Map<String, double>.from(_initialCashByCurrency),
+      cashExpenses: List<CashExpense>.from(_cashExpenses),
+    );
+    _savedTrips.insert(0, record);
+    notifyListeners();
+    await _saveAllLocalOnly();
+    await _pushToCloud();
+  }
+
+  Future<void> loadSavedTrip(String id) async {
+    final idx = _savedTrips.indexWhere((t) => t.id == id);
+    if (idx == -1) return;
+    final record = _savedTrips[idx];
+    final parsed = DateTime.tryParse(record.startDateIso);
+    if (parsed != null) {
+      _tripStartDate = DateTime(parsed.year, parsed.month, parsed.day);
     }
-    return null;
+    _totalDays = record.totalDays < 1 ? 3 : record.totalDays;
+    _selectedDay = 1;
+    _schedules = List<ScheduleItem>.from(record.schedules);
+    _initialCashByCurrency
+      ..clear()
+      ..addAll(record.initialCash);
+    _cashExpenses = List<CashExpense>.from(record.cashExpenses);
+    notifyListeners();
+    await _saveAllLocalOnly();
+    await _pushToCloud();
+  }
+
+  Future<void> deleteSavedTrip(String id) async {
+    _savedTrips.removeWhere((t) => t.id == id);
+    notifyListeners();
+    await _saveAllLocalOnly();
+    await _pushToCloud();
+  }
+
+  Future<void> startNewTrip() async {
+    final now = DateTime.now();
+    _tripStartDate = DateTime(now.year, now.month, now.day);
+    _totalDays = 3;
+    _selectedDay = 1;
+    _schedules = [];
+    _initialCashByCurrency.clear();
+    _cashExpenses = [];
+    notifyListeners();
+    await _saveAllLocalOnly();
+    await _pushToCloud();
   }
 
   Future<void> addSchedule(ScheduleItem item) async {
