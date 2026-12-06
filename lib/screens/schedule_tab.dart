@@ -44,6 +44,55 @@ class ScheduleTab extends StatelessWidget {
     }
   }
 
+  String _formatPlaceForMaps(String placeName) {
+    final trimmed = placeName.trim();
+    final lower = trimmed.toLowerCase();
+    final hasTaiwan = trimmed.contains('대만') ||
+        trimmed.contains('타이베이') ||
+        trimmed.contains('타이페이') ||
+        lower.contains('taiwan') ||
+        lower.contains('taipei');
+    return hasTaiwan ? trimmed : '$trimmed Taiwan';
+  }
+
+  Future<void> _openDayRouteOnGoogleMaps(
+    BuildContext context,
+    List<ScheduleItem> daySchedules,
+  ) async {
+    if (daySchedules.length < 2) return;
+
+    final origin = _formatPlaceForMaps(daySchedules.first.placeName);
+    final destination = _formatPlaceForMaps(daySchedules.last.placeName);
+    final middle = daySchedules.length > 2
+        ? daySchedules
+            .sublist(1, daySchedules.length - 1)
+            .map((e) => _formatPlaceForMaps(e.placeName))
+            .join('|')
+        : '';
+
+    final params = <String, String>{
+      'api': '1',
+      'origin': origin,
+      'destination': destination,
+      'travelmode': 'transit',
+    };
+    if (middle.isNotEmpty) {
+      params['waypoints'] = middle;
+    }
+
+    final uri = Uri.https('www.google.com', '/maps/dir/', params);
+    final launched = await launchUrl(
+      uri,
+      mode: LaunchMode.externalApplication,
+      webOnlyWindowName: '_blank',
+    );
+    if (!launched && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('구글 지도 루트를 열 수 없습니다.')),
+      );
+    }
+  }
+
   void _showScheduleEditor(
     BuildContext context, {
     ScheduleItem? existing,
@@ -352,7 +401,33 @@ class ScheduleTab extends StatelessWidget {
               },
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
+
+          // 2.5 Day Full Route Button (when 2+ schedules exist on selected day)
+          if (daySchedules.length >= 2) ...[
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.tonalIcon(
+                onPressed: () =>
+                    _openDayRouteOnGoogleMaps(context, daySchedules),
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                icon: const Icon(Icons.alt_route_rounded, size: 20),
+                label: Text(
+                  'Day ${provider.selectedDay} 전체 이동 루트 보기 (${daySchedules.length}곳 연결)',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
 
           // 3. Timeline List
           if (daySchedules.isEmpty)
