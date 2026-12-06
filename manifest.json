@@ -1,0 +1,36 @@
+{
+    "name": "Travle scheduler",
+    "short_name": "Travle scheduler",
+    "start_url": ".",
+    "scope": ".",
+    "display": "standalone",
+    "background_color": "#F5F7FB",
+    "theme_color": "#3949AB",
+    "description": "전 세계 어디서나 바로 쓰는 나만의 범용 올인원 해외여행 비서 (일정, 준비물, 실시간 환율, 현지 회화)",
+    "orientation": "portrait-primary",
+    "prefer_related_applications": false,
+    "icons": [
+        {
+            "src": "icons/Icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png"
+        },
+        {
+            "src": "icons/Icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png"
+        },
+        {
+            "src": "icons/Icon-maskable-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "maskable"
+        },
+        {
+            "src": "icons/Icon-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        }
+    ]
+}
