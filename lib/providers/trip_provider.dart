@@ -433,6 +433,19 @@ class TripProvider extends ChangeNotifier {
     await _pushToCloud();
   }
 
+  Future<void> removeLastDay() async {
+    if (_totalDays <= 1) return;
+    final removedDay = _totalDays;
+    _schedules.removeWhere((s) => s.day == removedDay);
+    _totalDays -= 1;
+    if (_selectedDay > _totalDays) {
+      _selectedDay = _totalDays;
+    }
+    notifyListeners();
+    await _saveAllLocalOnly();
+    await _pushToCloud();
+  }
+
   List<ScheduleItem> schedulesForDay(int day) {
     final items = _schedules.where((s) => s.day == day).toList();
     items.sort((a, b) => a.totalMinutes.compareTo(b.totalMinutes));

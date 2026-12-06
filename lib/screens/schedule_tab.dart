@@ -372,7 +372,7 @@ class ScheduleTab extends StatelessWidget {
             height: 44,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
-              itemCount: provider.totalDays + 1,
+              itemCount: provider.totalDays + (provider.totalDays > 1 ? 2 : 1),
               separatorBuilder: (_, __) => const SizedBox(width: 8),
               itemBuilder: (context, index) {
                 if (index == provider.totalDays) {
@@ -380,6 +380,46 @@ class ScheduleTab extends StatelessWidget {
                     avatar: Icon(Icons.add, size: 18, color: colorScheme.primary),
                     label: const Text('일차 추가'),
                     onPressed: () => provider.addDay(),
+                  );
+                }
+                if (index == provider.totalDays + 1) {
+                  return ActionChip(
+                    avatar: const Icon(
+                      Icons.remove_circle_outline,
+                      size: 18,
+                      color: Colors.redAccent,
+                    ),
+                    label: const Text(
+                      '일차 삭제',
+                      style: TextStyle(color: Colors.redAccent),
+                    ),
+                    onPressed: () {
+                      showDialog<void>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          title: const Text('일차 삭제'),
+                          content: Text(
+                            'Day ${provider.totalDays} (${provider.formatDayShort(provider.totalDays)})와 해당 날짜의 일정을 삭제하시겠습니까?',
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx),
+                              child: const Text('취소'),
+                            ),
+                            FilledButton(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: Colors.red,
+                              ),
+                              onPressed: () {
+                                provider.removeLastDay();
+                                Navigator.pop(ctx);
+                              },
+                              child: const Text('삭제'),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
                   );
                 }
                 final dayNum = index + 1;
